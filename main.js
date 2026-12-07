@@ -85,15 +85,39 @@ addEventListener('scroll',onScroll,{passive:true});onScroll();
   document.getElementById('replay').addEventListener('click',play);
 })();
 
-/* contact: no backend, opens a mail draft. Change CONTACT_EMAIL before deploying. */
+/* contact: POSTs to the AWS endpoint (see api/). Falls back to a mail draft if
+   CONTACT_API is unset or the request fails. */
+var CONTACT_API='https://zihiym2nv7.execute-api.us-east-1.amazonaws.com/contact';
 var CONTACT_EMAIL='contact@bioronna.ai';
-var form=document.getElementById('cform');
+var form=document.getElementById('cform'),status=document.getElementById('cstatus'),loaded=performance.now();
 document.querySelectorAll('.ways a').forEach(function(a){
   a.addEventListener('click',function(){form.way.value=a.dataset.way});
 });
+function val(n){return form.elements[n].value}
+function mailto(){
+  var body='Name: '+val('name')+'\nEmail: '+val('email')+'\nOrganization: '+val('org')+'\nInterest: '+val('way')+'\n\n'+val('msg');
+  return 'mailto:'+CONTACT_EMAIL+'?subject='+encodeURIComponent('Bioronna inquiry: '+val('way'))+'&body='+encodeURIComponent(body);
+}
+function say(msg,err){status.textContent=msg;status.classList.toggle('err',!!err)}
 form.addEventListener('submit',function(e){
-  e.preventDefault();var f=form,body=
-    'Name: '+f.elements['name'].value+'\nEmail: '+f.elements['email'].value+'\nOrganization: '+f.elements['org'].value+'\nInterest: '+f.elements['way'].value+'\n\n'+f.elements['msg'].value;
-  location.href='mailto:'+CONTACT_EMAIL+'?subject='+encodeURIComponent('Bioronna inquiry: '+f.elements['way'].value)+'&body='+encodeURIComponent(body);
+  e.preventDefault();
+  if(!CONTACT_API){location.href=mailto();return}
+  var btn=form.querySelector('button[type=submit]');btn.disabled=true;say('Sending…');
+  fetch(CONTACT_API,{
+    method:'POST',
+    headers:{'Content-Type':'text/plain'}, // simple request: no CORS preflight
+    body:JSON.stringify({name:val('name'),email:val('email'),org:val('org'),way:val('way'),msg:val('msg'),
+      website:val('website'),elapsed:Math.round(performance.now()-loaded)})
+  }).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){
+      if(r.ok){form.reset();say('Thanks, your message was sent. We’ll be in touch soon.');return}
+      if(r.status===400&&j.error){say(j.error,true);return}
+      throw new Error(r.status===429?'busy':'failed');
+    });
+  }).catch(function(){
+    status.innerHTML='';status.classList.add('err');
+    status.append('We couldn’t send that right now. ');
+    var a=document.createElement('a');a.href=mailto();a.textContent='Send it by email instead';status.append(a,'.');
+  }).finally(function(){btn.disabled=false});
 });
 })();

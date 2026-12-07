@@ -1,0 +1,10 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "bioronna-contact"
+resolve_s3 = true
+capabilities = ["CAPABILITY_IAM"]
+confirm_changeset = false
+
+[default.global.parameters]
+region = "us-east-1"

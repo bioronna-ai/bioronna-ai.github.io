@@ -215,9 +215,10 @@
           <option>Dataset license</option><option>Analytical tool</option><option>AI harness</option><option>Experimental collaboration</option><option>Something else</option>
         </select>
       </label>
-      <label class="full">Message<textarea name="msg" rows="4" required></textarea></label>
-      <button class="btn" type="submit">Open email draft</button>
-      <p class="fine full">This opens your email app with the message filled in. Nothing is stored on this site.</p>
+      <label class="full">Message<textarea name="msg" rows="4" maxlength="5000" required></textarea></label>
+      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <button class="btn" type="submit">Send message</button>
+      <p class="fine full" id="cstatus" role="status" aria-live="polite">Your message is emailed straight to our team. Nothing is stored on this site.</p>
     </form>
   </div>
 </section>

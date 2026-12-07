@@ -1,0 +1,3 @@
+# Keep the backend source out of the published GitHub Pages site.
+exclude:
+  - api

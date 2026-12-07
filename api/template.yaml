@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Bioronna contact form - HTTP API -> Lambda -> SES
+
+Parameters:
+  ToAddress:
+    Type: String
+    Default: contact@bioronna.ai
+    Description: Where form submissions are delivered (fixed; never taken from the request)
+  FromAddress:
+    Type: String
+    Default: forms@bioronna.ai
+    Description: Sender address; must be on the SES-verified domain
+  SesIdentity:
+    Type: String
+    Default: bioronna.ai
+    Description: The SES verified identity (domain) used for sending
+  DailyCap:
+    Type: Number
+    Default: 50
+    Description: Max emails per rolling 24h; beyond this the site falls back to mailto
+  AllowedOrigins:
+    Type: CommaDelimitedList
+    Default: https://bioronna.ai,https://www.bioronna.ai
+
+Resources:
+  ContactApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # Stage-wide throttle. Note: this is global across all callers, not per-IP.
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 1
+        ThrottlingBurstLimit: 2
+      CorsConfiguration:
+        AllowOrigins: !Ref AllowedOrigins
+        AllowMethods: [POST]
+        AllowHeaders: [content-type]
+        MaxAge: 86400
+
+  ContactFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      CodeUri: src/
+      Architectures: [arm64]
+      MemorySize: 128
+      Timeout: 5
+      Environment:
+        Variables:
+          TO_ADDRESS: !Ref ToAddress
+          FROM_ADDRESS: !Ref FromAddress
+          ALLOWED_ORIGINS: !Join [',', !Ref AllowedOrigins]
+          DAILY_CAP: !Ref DailyCap
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentity}
+            - Effect: Allow
+              Action: cloudwatch:GetMetricStatistics  # read-only; doesn't support resource scoping
+              Resource: '*'
+      Events:
+        Contact:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ContactApi
+            Path: /contact
+            Method: POST
+
+  ContactFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ContactFunction}
+      RetentionInDays: 30
+
+Outputs:
+  ContactEndpoint:
+    Description: Paste this into CONTACT_API in main.js
+    Value: !Sub https://${ContactApi}.execute-api.${AWS::Region}.amazonaws.com/contact
