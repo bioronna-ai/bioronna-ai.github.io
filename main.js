@@ -86,7 +86,7 @@ addEventListener('scroll',onScroll,{passive:true});onScroll();
 })();
 
 /* contact: no backend, opens a mail draft. Change CONTACT_EMAIL before deploying. */
-var CONTACT_EMAIL='contact@bioronna.com';
+var CONTACT_EMAIL='contact@bioronna.ai';
 var form=document.getElementById('cform');
 document.querySelectorAll('.ways a').forEach(function(a){
   a.addEventListener('click',function(){form.way.value=a.dataset.way});
